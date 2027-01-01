@@ -36,7 +36,7 @@ Study Notes to Quiz & Flashcards web app built with React, Vite, Tailwind CSS, E
 | Variable | Required | Description |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Yes (server-side) | API key used exclusively by `server/generateStudyPack.ts` for `@google/genai` requests. |
-| `PORT` | No | Port the Express server listens on (defaults to `3000`). |
+| `PORT` | No | Port the Express server listens on (defaults to `8080`). |
 | `NODE_ENV` | Production | Set to `production` to serve built assets from `dist/`. |
 
 ## Local Setup
@@ -53,7 +53,7 @@ Study Notes to Quiz & Flashcards web app built with React, Vite, Tailwind CSS, E
    ```bash
    npm run dev
    ```
-   Open `http://localhost:3000`.
+   Open `http://localhost:8080`.
 
 ### Scripts
 
