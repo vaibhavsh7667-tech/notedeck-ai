@@ -1,0 +1,6 @@
+{
+  "name": "NoteDeck — PDF Study Notes to Quiz & Flashcards",
+  "description": "Upload PDF study notes, extract selectable text locally in the browser, configure quiz and flashcard settings, and prepare the structured payload for study pack generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
