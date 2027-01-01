@@ -113,10 +113,10 @@ export function HowItWorksView({
           <div className="space-y-2">
             <h3 className="font-semibold text-slate-900 flex items-center gap-2">
               <Lock className="h-4 w-4 text-slate-500" aria-hidden="true" />
-              Raw PDFs stay in your browser
+              Local extraction &amp; private PDF backup
             </h3>
             <p className="leading-relaxed">
-              Your PDF file is never uploaded to a file bucket or external document store. Text extraction happens locally on your device, and only the plain extracted text (capped at 25,000 sampled characters for generation) is sent to the server endpoint.
+              PDF text extraction runs locally in your browser using pdf.js, and only the extracted text (capped at 25,000 sampled characters) is sent to <span className="font-mono text-xs text-slate-800">/api/generate</span>. When Azure Blob Storage is configured on the server, validated PDFs are also uploaded to a private container with sanitized filenames and download-only headers.
             </p>
           </div>
 

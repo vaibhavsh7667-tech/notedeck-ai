@@ -52,6 +52,18 @@ export interface ExtractionProgress {
   fileName: string;
 }
 
+export type PdfUploadStatus =
+  | { state: 'idle' }
+  | { state: 'uploading'; fileName: string }
+  | {
+      state: 'uploaded';
+      blobName: string;
+      containerName: string;
+      fileName: string;
+    }
+  | { state: 'unconfigured'; message: string }
+  | { state: 'error'; message: string };
+
 export interface GenerateStudyPackPayload {
   endpoint: '/api/generate';
   method: 'POST';

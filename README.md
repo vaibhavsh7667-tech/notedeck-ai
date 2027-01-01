@@ -24,11 +24,12 @@ Study Notes to Quiz & Flashcards web app built with React, Vite, Tailwind CSS, E
 ## Architecture
 
 - **Frontend (`src/`)**: React 19 + Vite + TypeScript + Tailwind CSS v4. Handles PDF parsing (`pdfjs-dist`), input validation, local persistence (`localStorage`), exports, and interactive study views. Never accesses `GEMINI_API_KEY`.
-- **Backend (`server.ts`, `server/`)**: Express server exposing `POST /api/generate`.
+- **Backend (`server.ts`, `server/`)**: Express server exposing `POST /api/generate` and `POST /api/upload-pdf`.
   - Validates requests and model outputs with `zod` (`server/schemas.ts`).
   - Safely samples notes exceeding 25,000 characters and returns truncation warnings.
   - Wraps submitted notes in `<source_notes>` delimiters to guard against prompt injection (`server/generateStudyPack.ts`).
-  - Enforces a 150 KB JSON body limit (HTTP `413`) and an in-memory per-IP rate limit of 10 requests per 15 minutes (HTTP `429` with `Retry-After`) (`server/rateLimit.ts`).
+  - Validates uploaded `.pdf` files (max 10 MB, `.pdf` extension, `%PDF-` magic bytes) and stores them in a private Azure Blob Storage container with sanitized UUID paths and attachment headers (`server/blobStorage.ts`).
+  - Enforces a 150 KB JSON body limit on `/api/generate` (HTTP `413`), a 10 MB raw binary limit on `/api/upload-pdf` (HTTP `413`), and in-memory per-IP rate limits (`10 req / 15 min` for generation, `20 req / 15 min` for uploads) (`server/rateLimit.ts`).
   - In production (`NODE_ENV=production`), serves the compiled frontend from `dist/` and falls back to `dist/index.html` for non-`/api` routes (unknown `/api/*` routes return JSON `404`).
 
 ## Environment Variables
@@ -36,6 +37,8 @@ Study Notes to Quiz & Flashcards web app built with React, Vite, Tailwind CSS, E
 | Variable | Required | Description |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Yes (server-side) | API key used exclusively by `server/generateStudyPack.ts` for `@google/genai` requests. |
+| `AZURE_STORAGE_CONNECTION_STRING` | Optional (server-side) | Connection string for your Azure Storage account used by `POST /api/upload-pdf`. When unset, PDF backup returns HTTP `503` and study generation still works locally. |
+| `AZURE_STORAGE_CONTAINER_NAME` | No | Private Blob Storage container name (defaults to `uploaded-pdfs`). Created automatically if missing. |
 | `PORT` | No | Port the Express server listens on (defaults to `8080`). |
 | `NODE_ENV` | Production | Set to `production` to serve built assets from `dist/`. |
 
@@ -70,4 +73,8 @@ Study Notes to Quiz & Flashcards web app built with React, Vite, Tailwind CSS, E
    - **Build Command**: `npm install --include=dev && npm run build`
    - **Start Command**: `npm start`
    - **Node Version**: Node 20+ (uses `tsx` from `dependencies` to run `server.ts`).
-4. Add environment variable **`GEMINI_API_KEY`** in Render's Environment settings. Render automatically supplies `PORT`, and the server binds to `0.0.0.0`.
+4. Add environment variables in Render's Environment settings (or Azure App Service **Settings → Environment variables**):
+   - **`GEMINI_API_KEY`** (required)
+   - **`AZURE_STORAGE_CONNECTION_STRING`** (optional, from Azure Storage Account → **Security + networking → Access keys**)
+   - **`AZURE_STORAGE_CONTAINER_NAME`** (optional, defaults to `uploaded-pdfs`)
+   Render/Azure automatically supply `PORT`, and the server binds to `0.0.0.0`.

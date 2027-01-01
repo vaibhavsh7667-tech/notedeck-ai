@@ -4,8 +4,17 @@ import type { NextFunction, Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  handleUploadPdf,
+  MAX_UPLOAD_PDF_BYTES,
+  UPLOAD_RATE_LIMIT_MAX_REQUESTS,
+} from './server/blobStorage.ts';
 import { handleGenerateStudyPack } from './server/generateStudyPack.ts';
-import { formatRetryAfterMessage, IpRateLimiter } from './server/rateLimit.ts';
+import {
+  formatRetryAfterMessage,
+  IpRateLimiter,
+  RATE_LIMIT_WINDOW_MS,
+} from './server/rateLimit.ts';
 import { MAX_REQUEST_BODY_LIMIT } from './server/schemas.ts';
 
 dotenv.config();
@@ -22,9 +31,22 @@ async function startServer() {
   app.set('trust proxy', 1);
 
   const generateRateLimiter = new IpRateLimiter();
+  const uploadRateLimiter = new IpRateLimiter(
+    UPLOAD_RATE_LIMIT_MAX_REQUESTS,
+    RATE_LIMIT_WINDOW_MS
+  );
 
   // Strict 150kb JSON body limit to prevent oversized payload abuse
   app.use(express.json({ limit: MAX_REQUEST_BODY_LIMIT }));
+
+  // Raw PDF upload parser limited to 10 MB strictly on /api/upload-pdf
+  app.use(
+    '/api/upload-pdf',
+    express.raw({
+      type: ['application/pdf', 'application/octet-stream'],
+      limit: MAX_UPLOAD_PDF_BYTES,
+    })
+  );
 
   // Clean JSON parsing & oversized body error handling for API routes
   app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
@@ -35,11 +57,13 @@ async function startServer() {
 
     const bodyErr = err as { type?: string; status?: number };
     if (bodyErr?.type === 'entity.too.large' || bodyErr?.status === 413) {
+      const isUploadRoute = req.path.startsWith('/api/upload-pdf');
       res.status(413).json({
         error: {
           code: 'PAYLOAD_TOO_LARGE',
-          message:
-            'Request body exceeds the 150 KB maximum size limit. Try selecting a smaller page range before generating.',
+          message: isUploadRoute
+            ? 'PDF file exceeds the 10 MB maximum upload size.'
+            : 'Request body exceeds the 150 KB maximum size limit. Try selecting a smaller page range before generating.',
         },
       });
       return;
@@ -75,6 +99,38 @@ async function startServer() {
 
     res.setHeader('X-RateLimit-Remaining', String(decision.remaining));
     const result = await handleGenerateStudyPack(req.body);
+    res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/upload-pdf', async (req: Request, res: Response) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const decision = uploadRateLimiter.check(clientIp);
+
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(decision.retryAfterSeconds));
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: formatRetryAfterMessage(
+            decision.retryAfterSeconds,
+            UPLOAD_RATE_LIMIT_MAX_REQUESTS
+          ),
+        },
+      });
+      return;
+    }
+
+    res.setHeader('X-RateLimit-Remaining', String(decision.remaining));
+    const rawFileNameHeader = req.headers['x-file-name'];
+    const fileName = Array.isArray(rawFileNameHeader)
+      ? rawFileNameHeader[0]
+      : rawFileNameHeader;
+
+    const result = await handleUploadPdf({
+      contentType: req.headers['content-type'],
+      fileName,
+      buffer: req.body,
+    });
     res.status(result.status).json(result.body);
   });
 

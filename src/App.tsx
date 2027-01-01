@@ -8,6 +8,7 @@ import {
   InputMode,
   MIN_EXTRACTED_CHAR_COUNT,
   PdfExtractionError,
+  PdfUploadStatus,
   StudyPackConfig,
   WorkspaceView,
 } from './types/studyPack';
@@ -76,6 +77,9 @@ export default function App() {
   const [toPage, setToPage] = useState<number>(1);
   const [isExtracting, setIsExtracting] = useState(false);
   const [progress, setProgress] = useState<ExtractionProgress | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<PdfUploadStatus>({
+    state: 'idle',
+  });
   const [error, setError] = useState<PdfExtractionError | null>(null);
 
   const [pastedTitle, setPastedTitle] = useState('');
@@ -196,6 +200,7 @@ export default function App() {
     setActivePackId(null);
     setMasteredCardIndices([]);
     setRevisedSummaryIndices([]);
+    setUploadStatus({ state: 'idle' });
     setIsExtracting(true);
     setProgress({
       currentPage: 0,
@@ -219,6 +224,9 @@ export default function App() {
       setToPage(extracted.pageCount);
       setGeneratedRangeKey(null);
       setError(null);
+
+      // Upload the validated PDF to Azure Blob Storage in the background without blocking study pack generation.
+      void uploadPdfToAzureBlob(file, requestId);
     } catch (caughtError) {
       if (extractionRequestIdRef.current !== requestId) {
         return;
@@ -233,6 +241,7 @@ export default function App() {
       setActivePackId(null);
       setMasteredCardIndices([]);
       setRevisedSummaryIndices([]);
+      setUploadStatus({ state: 'idle' });
 
       if (isPdfExtractionError(caughtError)) {
         setError(caughtError);
@@ -252,6 +261,77 @@ export default function App() {
         setIsExtracting(false);
         setProgress(null);
       }
+    }
+  };
+
+  const uploadPdfToAzureBlob = async (file: File, requestId: number) => {
+    setUploadStatus({ state: 'uploading', fileName: file.name });
+
+    try {
+      const response = await fetch('/api/upload-pdf', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/pdf',
+          'X-File-Name': encodeURIComponent(file.name),
+        },
+        body: file,
+      });
+
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (extractionRequestIdRef.current !== requestId) {
+        return;
+      }
+
+      if (response.status === 201 && payload && typeof payload === 'object') {
+        const uploaded = payload as {
+          blobName: string;
+          containerName: string;
+          fileName: string;
+        };
+        setUploadStatus({
+          state: 'uploaded',
+          blobName: uploaded.blobName,
+          containerName: uploaded.containerName,
+          fileName: uploaded.fileName,
+        });
+        return;
+      }
+
+      const apiError = (payload ?? {}) as ApiErrorShape;
+      if (
+        response.status === 503 &&
+        apiError.error?.code === 'BLOB_STORAGE_NOT_CONFIGURED'
+      ) {
+        setUploadStatus({
+          state: 'unconfigured',
+          message:
+            apiError.error.message ||
+            'Azure Blob Storage is not configured on this server.',
+        });
+        return;
+      }
+
+      setUploadStatus({
+        state: 'error',
+        message:
+          apiError.error?.message ||
+          `Could not back up PDF to Azure Blob Storage (HTTP ${response.status}).`,
+      });
+    } catch {
+      if (extractionRequestIdRef.current !== requestId) {
+        return;
+      }
+      setUploadStatus({
+        state: 'error',
+        message:
+          'Could not reach /api/upload-pdf to back up this PDF. Generation still works locally.',
+      });
     }
   };
 
@@ -498,6 +578,7 @@ export default function App() {
     setImportError(null);
     setImportSuccess(null);
     setProgress(null);
+    setUploadStatus({ state: 'idle' });
     setIsExtracting(false);
     setPreparedPayload(null);
     setGeneratedResult(null);
@@ -576,6 +657,7 @@ export default function App() {
                       fromPage={fromPage}
                       toPage={toPage}
                       selectedRange={selectedRange}
+                      uploadStatus={uploadStatus}
                       onChangePageRange={(nextFrom, nextTo) => {
                         setFromPage(nextFrom);
                         setToPage(nextTo);

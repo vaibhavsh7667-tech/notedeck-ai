@@ -1,5 +1,5 @@
-import { ArrowRight, FileText, RotateCcw } from 'lucide-react';
-import { ExtractedDocument } from '../types/studyPack';
+import { AlertCircle, ArrowRight, CloudCheck, CloudOff, FileText, Loader2, RotateCcw } from 'lucide-react';
+import { ExtractedDocument, PdfUploadStatus } from '../types/studyPack';
 import {
   formatFileSize,
   formatNumber,
@@ -11,6 +11,7 @@ interface DocumentStatsBarProps {
   fromPage: number;
   toPage: number;
   selectedRange: SelectedPageRange;
+  uploadStatus?: PdfUploadStatus;
   onChangePageRange: (nextFrom: number, nextTo: number) => void;
   onOpenReader: () => void;
 }
@@ -20,6 +21,7 @@ export function DocumentStatsBar({
   fromPage,
   toPage,
   selectedRange,
+  uploadStatus,
   onChangePageRange,
   onOpenReader,
 }: DocumentStatsBarProps) {
@@ -109,6 +111,47 @@ export function DocumentStatsBar({
           </p>
         </div>
       </div>
+
+      {uploadStatus && uploadStatus.state !== 'idle' && (
+        <div
+          role={uploadStatus.state === 'error' ? 'alert' : 'status'}
+          data-testid="blob-upload-status"
+          className={`border-t border-slate-200 px-5 py-2.5 flex items-center gap-2 text-xs ${
+            uploadStatus.state === 'uploaded'
+              ? 'bg-emerald-50/70 text-emerald-800'
+              : uploadStatus.state === 'error'
+                ? 'bg-amber-50/80 text-amber-900'
+                : 'bg-slate-50/80 text-slate-600'
+          }`}
+        >
+          {uploadStatus.state === 'uploading' && (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 shrink-0" aria-hidden="true" />
+              <span>Uploading PDF to Azure Blob Storage...</span>
+            </>
+          )}
+          {uploadStatus.state === 'uploaded' && (
+            <>
+              <CloudCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+              <span className="truncate" title={`${uploadStatus.containerName}/${uploadStatus.blobName}`}>
+                Uploaded to Azure Blob Storage (<span className="font-mono">{uploadStatus.containerName}</span>)
+              </span>
+            </>
+          )}
+          {uploadStatus.state === 'unconfigured' && (
+            <>
+              <CloudOff className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+              <span>Cloud PDF backup not configured on this server — continuing locally.</span>
+            </>
+          )}
+          {uploadStatus.state === 'error' && (
+            <>
+              <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+              <span>{uploadStatus.message}</span>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Page range selector */}
       <div className="border-t border-slate-200 px-5 py-4 bg-white space-y-2.5">

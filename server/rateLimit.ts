@@ -77,15 +77,18 @@ export class IpRateLimiter {
   }
 }
 
-export function formatRetryAfterMessage(retryAfterSeconds: number): string {
+export function formatRetryAfterMessage(
+  retryAfterSeconds: number,
+  maxRequests: number = RATE_LIMIT_MAX_REQUESTS
+): string {
   const safeSeconds = Math.max(1, Math.ceil(retryAfterSeconds));
   if (safeSeconds >= 60) {
     const minutes = Math.ceil(safeSeconds / 60);
-    return `Rate limit exceeded (10 requests per 15 minutes). Please wait about ${minutes} ${
+    return `Rate limit exceeded (${maxRequests} requests per 15 minutes). Please wait about ${minutes} ${
       minutes === 1 ? 'minute' : 'minutes'
     } before trying again.`;
   }
-  return `Rate limit exceeded (10 requests per 15 minutes). Please wait ${safeSeconds} ${
+  return `Rate limit exceeded (${maxRequests} requests per 15 minutes). Please wait ${safeSeconds} ${
     safeSeconds === 1 ? 'second' : 'seconds'
   } before trying again.`;
 }
