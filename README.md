@@ -59,7 +59,7 @@ Study Notes to Quiz & Flashcards web app built with React, Vite, Tailwind CSS, E
 
 - `npm run dev` — Run the full-stack app in development mode (`tsx server.ts`).
 - `npm run build` — Build the Vite frontend into `dist/`.
-- `npm start` — Run the production server (`NODE_ENV=production node server.ts`), serving `dist/` and `/api/generate`.
+- `npm start` — Run the production server (`NODE_ENV=production tsx server.ts`), serving `dist/` and `/api/generate`.
 - `npm run lint` — Type-check with `tsc --noEmit`.
 
 ## Deploying on Render
@@ -67,7 +67,7 @@ Study Notes to Quiz & Flashcards web app built with React, Vite, Tailwind CSS, E
 1. Push the repository to GitHub (`.env`, `.env.local`, `node_modules`, and `dist` are excluded by `.gitignore`).
 2. Create a new **Web Service** on Render connected to your repository.
 3. Configure the service settings:
-   - **Build Command**: `npm install && npm run build`
+   - **Build Command**: `npm install --include=dev && npm run build`
    - **Start Command**: `npm start`
-   - **Node Version**: Node 22+ (required to execute `server.ts` natively with `node server.ts`).
+   - **Node Version**: Node 20+ (uses `tsx` from `dependencies` to run `server.ts`).
 4. Add environment variable **`GEMINI_API_KEY`** in Render's Environment settings. Render automatically supplies `PORT`, and the server binds to `0.0.0.0`.
