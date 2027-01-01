@@ -26,7 +26,7 @@ jobs:
           npm run build
 
       - name: Package app for deployment
-        run: zip -rq release.zip dist server.ts server package.json -x "server/*.test.ts"
+        run: zip -rq release.zip dist index.html src server.ts server package.json vite.config.ts tsconfig.json -x "server/*.test.ts" "src/**/*.test.ts"
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
